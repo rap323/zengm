@@ -1,0 +1,325 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── User & Identity ────────────────────────────────────────────────────────
+
+enum UserRole {
+  INVENTOR
+  BUYER
+  BROKER
+  ADMIN
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  passwordHash       String
+  role               UserRole           @default(INVENTOR)
+  name               String
+  organization       String?
+  bio                String?
+  avatarUrl          String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  emailVerified      Boolean            @default(false)
+  emailVerifyToken   String?
+  refreshToken       String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  // Relations
+  ownedPatents       Patent[]           @relation("PatentOwner")
+  buyTransactions    Transaction[]      @relation("TransactionBuyer")
+  sellTransactions   Transaction[]      @relation("TransactionSeller")
+  sentMessages       Message[]          @relation("MessageSender")
+  receivedMessages   Message[]          @relation("MessageRecipient")
+  savedSearches      SavedSearch[]
+  watchlist          WatchlistItem[]
+
+  @@index([email])
+  @@index([role])
+}
+
+// ─── Patent ─────────────────────────────────────────────────────────────────
+
+enum PatentStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  UNDER_OFFER
+  SOLD
+  EXPIRED
+  WITHDRAWN
+}
+
+enum PatentType {
+  UTILITY
+  DESIGN
+  PLANT
+  PROVISIONAL
+}
+
+model Patent {
+  id              String       @id @default(cuid())
+  title           String
+  abstract        String       @db.Text
+  description     String?      @db.Text
+  patentNumber    String?      @unique
+  filingDate      DateTime?
+  grantDate       DateTime?
+  expiryDate      DateTime?
+  jurisdiction    String       @default("US")
+  status          PatentStatus @default(DRAFT)
+  patentType      PatentType   @default(UTILITY)
+  askingPrice     Decimal?     @db.Decimal(15, 2)
+  licenseTerms    Json?
+  verified        Boolean      @default(false)
+  viewCount       Int          @default(0)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  // Owner
+  ownerId         String
+  owner           User         @relation("PatentOwner", fields: [ownerId], references: [id])
+
+  // Relations
+  claims          PatentClaim[]
+  documents       PatentDocument[]
+  tags            PatentTag[]
+  cpcCodes        PatentCpcCode[]
+  transactions    Transaction[]
+  valuations      Valuation[]
+  messages        Message[]
+  watchlistItems  WatchlistItem[]
+
+  // Full-text search vector (managed via raw SQL migration)
+  searchVector    Unsupported("tsvector")?
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([jurisdiction])
+  @@index([patentType])
+  @@index([askingPrice])
+  @@index([createdAt])
+}
+
+model PatentClaim {
+  id          String   @id @default(cuid())
+  patentId    String
+  patent      Patent   @relation(fields: [patentId], references: [id], onDelete: Cascade)
+  claimNumber Int
+  claimText   String   @db.Text
+  isIndependent Boolean @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([patentId, claimNumber])
+  @@index([patentId])
+}
+
+model PatentDocument {
+  id          String   @id @default(cuid())
+  patentId    String
+  patent      Patent   @relation(fields: [patentId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileUrl     String
+  fileSize    Int
+  mimeType    String
+  docType     String   // "patent_pdf", "prosecution_history", "assignment", "other"
+  uploadedAt  DateTime @default(now())
+
+  @@index([patentId])
+}
+
+model PatentTag {
+  id       String @id @default(cuid())
+  patentId String
+  patent   Patent @relation(fields: [patentId], references: [id], onDelete: Cascade)
+  tag      String
+
+  @@unique([patentId, tag])
+  @@index([tag])
+}
+
+model PatentCpcCode {
+  id       String @id @default(cuid())
+  patentId String
+  patent   Patent @relation(fields: [patentId], references: [id], onDelete: Cascade)
+  code     String // e.g., "G06F 17/30"
+  isPrimary Boolean @default(false)
+
+  @@unique([patentId, code])
+  @@index([code])
+}
+
+// ─── Valuation ──────────────────────────────────────────────────────────────
+
+model Valuation {
+  id              String   @id @default(cuid())
+  patentId        String
+  patent          Patent   @relation(fields: [patentId], references: [id], onDelete: Cascade)
+  overallScore    Float    // 0-100
+  methodology     String   @default("rules_v1")
+
+  // Sub-scores
+  citationScore   Float    @default(0)
+  claimsScore     Float    @default(0)
+  marketScore     Float    @default(0)
+  remainingLife   Float    @default(0)
+  sectorScore     Float    @default(0)
+
+  // Supporting data
+  citationCount   Int      @default(0)
+  marketComps     Json?    // Array of comparable transaction references
+  notes           String?  @db.Text
+
+  generatedAt     DateTime @default(now())
+
+  @@index([patentId])
+  @@index([generatedAt])
+}
+
+// ─── Transaction ────────────────────────────────────────────────────────────
+
+enum TransactionType {
+  SALE
+  LICENSE
+  EQUITY_SWAP
+}
+
+enum TransactionStatus {
+  OFFER_PENDING
+  COUNTER_OFFERED
+  ACCEPTED
+  ESCROWED
+  PAYMENT_RECEIVED
+  TRANSFER_PENDING
+  COMPLETED
+  REJECTED
+  CANCELLED
+  DISPUTED
+}
+
+model Transaction {
+  id              String            @id @default(cuid())
+  type            TransactionType   @default(SALE)
+  status          TransactionStatus @default(OFFER_PENDING)
+  patentId        String
+  patent          Patent            @relation(fields: [patentId], references: [id])
+  buyerId         String
+  buyer           User              @relation("TransactionBuyer", fields: [buyerId], references: [id])
+  sellerId        String
+  seller          User              @relation("TransactionSeller", fields: [sellerId], references: [id])
+
+  offerPrice      Decimal           @db.Decimal(15, 2)
+  counterPrice    Decimal?          @db.Decimal(15, 2)
+  finalPrice      Decimal?          @db.Decimal(15, 2)
+  licenseTerms    Json?
+
+  // Escrow & payment
+  stripePaymentId String?
+  escrowId        String?
+  contractUrl     String?
+
+  // Timestamps
+  offeredAt       DateTime          @default(now())
+  respondedAt     DateTime?
+  escrowedAt      DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // State history
+  statusHistory   TransactionStatusHistory[]
+
+  @@index([patentId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+}
+
+model TransactionStatusHistory {
+  id            String            @id @default(cuid())
+  transactionId String
+  transaction   Transaction       @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  fromStatus    TransactionStatus
+  toStatus      TransactionStatus
+  note          String?
+  changedAt     DateTime          @default(now())
+
+  @@index([transactionId])
+}
+
+// ─── Messaging ──────────────────────────────────────────────────────────────
+
+model MessageThread {
+  id          String    @id @default(cuid())
+  subject     String?
+  patentId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  messages    Message[]
+
+  @@index([patentId])
+}
+
+model Message {
+  id            String        @id @default(cuid())
+  threadId      String
+  thread        MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderId      String
+  sender        User          @relation("MessageSender", fields: [senderId], references: [id])
+  recipientId   String
+  recipient     User          @relation("MessageRecipient", fields: [recipientId], references: [id])
+  patentId      String?
+  patent        Patent?       @relation(fields: [patentId], references: [id])
+  body          String        @db.Text
+  readAt        DateTime?
+  attachments   Json?         // Array of { fileName, fileUrl, fileSize, mimeType }
+  createdAt     DateTime      @default(now())
+
+  @@index([threadId])
+  @@index([senderId])
+  @@index([recipientId])
+  @@index([patentId])
+}
+
+// ─── Search ─────────────────────────────────────────────────────────────────
+
+model SavedSearch {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  query       String?
+  filters     Json     // { cpc, jurisdiction, priceMin, priceMax, status, patentType }
+  alertEnabled Boolean @default(false)
+  lastAlertAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model WatchlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patentId  String
+  patent    Patent   @relation(fields: [patentId], references: [id], onDelete: Cascade)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, patentId])
+  @@index([userId])
+}
