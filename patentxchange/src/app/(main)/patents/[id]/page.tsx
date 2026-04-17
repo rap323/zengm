@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import OfferModal from "@/components/patents/OfferModal";
 
 interface PatentDetail {
   id: string;
@@ -29,9 +30,11 @@ interface PatentDetail {
 
 export default function PatentDetailPage() {
   const { id } = useParams();
+  const router = useRouter();
   const [patent, setPatent] = useState<PatentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showOfferModal, setShowOfferModal] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -210,7 +213,10 @@ export default function PatentDetailPage() {
         {/* Actions */}
         {patent.status === "ACTIVE" && (
           <div className="mt-6 flex gap-3">
-            <button className="flex-1 rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+            <button
+              onClick={() => setShowOfferModal(true)}
+              className="flex-1 rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            >
               Make an Offer
             </button>
             <button className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
@@ -221,6 +227,17 @@ export default function PatentDetailPage() {
             </button>
           </div>
         )}
+      </div>
+
+      {/* Offer modal */}
+      {showOfferModal && patent && (
+        <OfferModal
+          patentId={patent.id}
+          patentTitle={patent.title}
+          askingPrice={patent.askingPrice}
+          onClose={() => setShowOfferModal(false)}
+          onSuccess={(txnId) => router.push(`/transactions/${txnId}`)}
+        />
       </div>
     </div>
   );
