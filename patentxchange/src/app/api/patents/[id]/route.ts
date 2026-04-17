@@ -105,7 +105,7 @@ async function handleUpdate(req: NextRequest, user: JwtPayload) {
         ...(input.status !== undefined && { status: input.status }),
         ...(input.patentType !== undefined && { patentType: input.patentType }),
         ...(input.askingPrice !== undefined && { askingPrice: input.askingPrice }),
-        ...(input.licenseTerms !== undefined && { licenseTerms: input.licenseTerms }),
+        ...(input.licenseTerms !== undefined && { licenseTerms: input.licenseTerms as object }),
         ...(input.tags && {
           tags: { create: input.tags.map((tag) => ({ tag })) },
         }),

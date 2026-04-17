@@ -89,7 +89,7 @@ export default function TransactionsPage() {
               <div>
                 <p className="text-sm font-medium text-gray-900">{txn.patentTitle}</p>
                 <p className="text-xs text-gray-500">
-                  {txn.buyerName} &rarr; {txn.sellerName} | {txn.type}
+                  {txn.buyerName} → {txn.sellerName} | {txn.type}
                 </p>
               </div>
               <div className="text-right">

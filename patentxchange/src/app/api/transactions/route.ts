@@ -105,7 +105,7 @@ async function handleCreateOffer(req: NextRequest, user: JwtPayload) {
           buyerId: user.userId,
           sellerId: patent.ownerId,
           offerPrice: input.offerPrice,
-          licenseTerms: input.licenseTerms ?? undefined,
+          licenseTerms: (input.licenseTerms as object) ?? undefined,
         },
       });
 

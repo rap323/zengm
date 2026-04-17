@@ -148,7 +148,7 @@ export async function GET(req: NextRequest) {
       })),
       cpcCodes: facetCpc.map((f) => ({
         value: f.code,
-        count: f._count.code,
+        count: f._count,
       })),
       patentTypes: facetTypes.map((f) => ({
         value: f.patentType,

@@ -54,13 +54,21 @@ export default function PatentDetailPage() {
     load();
   }, [id]);
 
-  if (loading) return <div className="max-w-4xl mx-auto px-4 py-12 text-center text-gray-500">Loading...</div>;
-  if (error || !patent) return <div className="max-w-4xl mx-auto px-4 py-12 text-center text-red-500">{error}</div>;
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-gray-500">Loading...</div>
+    );
+  }
+  if (error || !patent) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-red-500">{error}</div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
       <Link href="/patents" className="text-sm text-brand-600 hover:underline">
-        &larr; Back to listings
+        ← Back to listings
       </Link>
 
       <div className="mt-6 bg-white rounded-xl border p-8">
@@ -238,7 +246,7 @@ export default function PatentDetailPage() {
           onClose={() => setShowOfferModal(false)}
           onSuccess={(txnId) => router.push(`/transactions/${txnId}`)}
         />
-      </div>
+      )}
     </div>
   );
 }

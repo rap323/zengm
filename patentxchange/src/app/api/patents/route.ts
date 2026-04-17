@@ -151,7 +151,7 @@ async function handleCreate(req: NextRequest, user: JwtPayload) {
         jurisdiction: input.jurisdiction,
         patentType: input.patentType,
         askingPrice: input.askingPrice,
-        licenseTerms: input.licenseTerms ?? undefined,
+        licenseTerms: (input.licenseTerms as object) ?? undefined,
         ownerId: user.userId,
         tags: input.tags
           ? { create: input.tags.map((tag) => ({ tag })) }

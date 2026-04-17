@@ -13,11 +13,15 @@ export interface JwtPayload {
 }
 
 export function signAccessToken(payload: JwtPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+  return jwt.sign(payload as object, JWT_SECRET, {
+    expiresIn: JWT_EXPIRY as string | number,
+  } as jwt.SignOptions);
 }
 
 export function signRefreshToken(payload: JwtPayload): string {
-  return jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: JWT_REFRESH_EXPIRY });
+  return jwt.sign(payload as object, JWT_REFRESH_SECRET, {
+    expiresIn: JWT_REFRESH_EXPIRY as string | number,
+  } as jwt.SignOptions);
 }
 
 export function verifyAccessToken(token: string): JwtPayload {

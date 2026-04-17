@@ -136,7 +136,7 @@ export default function DashboardPage() {
                     {item.patentTitle}
                   </p>
                   <p className="text-xs text-gray-500">
-                    {item.buyerName} &rarr; {item.sellerName} | {item.type}
+                    {item.buyerName} → {item.sellerName} | {item.type}
                   </p>
                 </div>
                 <div className="text-right">
